@@ -1,0 +1,495 @@
+import csv
+import matplotlib.pyplot as plt
+import numpy as np
+
+
+# ==========================================
+# MODULE 1: STUDENT AND ACADEMIC MANAGEMENT
+# ==========================================
+
+class Student:
+    def __init__(self, roll_no, name, department, semester, year):
+        self.roll_no = roll_no
+        self.name = name
+        self.department = department
+        self.academic_info = (semester, year)
+        self.subjects = []
+        self.marks = {}
+        self.credits = {}
+
+    def add_subject(self, subject):
+        if subject not in self.subjects:
+            self.subjects.append(subject)
+
+    def calculate_performance(self):
+        return "General Student"
+
+    def display_details(self):
+        print("\n--- Student Details ---")
+        print("Roll Number:", self.roll_no)
+        print("Name:", self.name)
+        print("Department:", self.department)
+        print("Semester:", self.academic_info[0])
+        print("Academic Year:", self.academic_info[1])
+        print("Student Type:", self.calculate_performance())
+        print("Subjects:", self.subjects)
+
+
+class UndergraduateStudent(Student):
+    def calculate_performance(self):
+        return "Undergraduate Student"
+
+
+class PostgraduateStudent(Student):
+    def calculate_performance(self):
+        return "Postgraduate Student"
+
+
+# Dictionary to store all student records
+students = {}
+CSV_FILE = "students.csv"
+
+
+# ==========================================
+# MODULE 2: MARKS AND RESULT MANAGEMENT
+# ==========================================
+
+def calculate_grade_point(mark):
+    if mark >= 90:
+        return 10
+    elif mark >= 80:
+        return 9
+    elif mark >= 70:
+        return 8
+    elif mark >= 60:
+        return 7
+    elif mark >= 50:
+        return 6
+    elif mark >= 40:
+        return 5
+    else:
+        return 0
+
+
+def calculate_grade(cgpa):
+    if cgpa >= 9:
+        return "A+"
+    elif cgpa >= 8:
+        return "A"
+    elif cgpa >= 7:
+        return "B"
+    elif cgpa >= 6:
+        return "C"
+    elif cgpa >= 5:
+        return "D"
+    elif cgpa >= 4:
+        return "E"
+    else:
+        return "F"
+
+
+def calculate_cgpa(student):
+    if not student.marks:
+        return 0.0
+
+    # Vectorized grade points and credits using NumPy arrays
+    grade_points = np.array(
+        [calculate_grade_point(m) for m in student.marks.values()], dtype=float
+    )
+    credits = np.array(
+        [student.credits[sub] for sub in student.marks.keys()], dtype=float
+    )
+
+    total_credits = np.sum(credits)
+    if total_credits == 0:
+        return 0.0
+
+    # Weighted average via dot product
+    return float(np.dot(grade_points, credits) / total_credits)
+
+
+def add_marks(student):
+    try:
+        n = int(input("Enter number of subjects: "))
+
+        if n <= 0:
+            print("Number of subjects must be positive!")
+            return
+
+        for _ in range(n):
+            subject = input("Enter subject name: ").strip()
+
+            if not subject:
+                print("Subject name cannot be empty!")
+                continue
+
+            if subject in student.marks:
+                print("Marks already exist for this subject!")
+                continue
+
+            try:
+                mark = float(input("Enter marks out of 100: "))
+
+                if mark < 0 or mark > 100:
+                    raise ValueError("Marks must be between 0 and 100.")
+
+                student.add_subject(subject)
+                student.marks[subject] = mark
+
+                # Credits according to subject
+                if subject.lower() in ["mathematics", "python"]:
+                    student.credits[subject] = 4
+                elif subject.lower() == "physics":
+                    student.credits[subject] = 3
+                elif subject.lower() in ["english", "practical"]:
+                    student.credits[subject] = 2
+                else:
+                    student.credits[subject] = 3
+
+            except ValueError as e:
+                print("Invalid marks:", e)
+
+        save_data()
+        print("Marks saved successfully!")
+
+    except ValueError:
+        print("Please enter a valid number!")
+
+
+def display_result(student):
+    if not student.marks:
+        print("No marks available!")
+        return
+
+    print("\n--- Student Result ---")
+
+    for subject, mark in student.marks.items():
+        print(f"{subject} : {mark}")
+
+    marks_arr = np.array(list(student.marks.values()), dtype=float)
+    total = float(np.sum(marks_arr))
+    percentage = float(np.mean(marks_arr))
+    cgpa = calculate_cgpa(student)
+    grade = calculate_grade(cgpa)
+
+    print("Total Marks:", round(total, 2))
+    print("Average Percentage:", round(percentage, 2), "%")
+    print("CGPA:", round(cgpa, 2))
+    print("Grade:", grade)
+
+
+# ==========================================
+# MODULE 3: FILE MANAGEMENT (CSV)
+# ==========================================
+
+def save_data():
+    try:
+        with open(CSV_FILE, mode="w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow([
+                "roll_no", "name", "department", "semester", "year",
+                "student_type", "subjects", "marks", "credits"
+            ])
+
+            for roll_no, student in students.items():
+                subjects = ";".join(student.subjects)
+                marks = ";".join(
+                    f"{subject}:{mark}" for subject, mark in student.marks.items()
+                )
+                credits = ";".join(
+                    f"{subject}:{credit}" for subject, credit in student.credits.items()
+                )
+
+                writer.writerow([
+                    roll_no,
+                    student.name,
+                    student.department,
+                    str(student.academic_info[0]),
+                    str(student.academic_info[1]),
+                    student.calculate_performance(),
+                    subjects,
+                    marks,
+                    credits
+                ])
+
+    except OSError as e:
+        print("File Error:", e)
+
+
+def read_data():
+    try:
+        with open(CSV_FILE, mode="r", newline="", encoding="utf-8") as file:
+            reader = csv.DictReader(file)
+
+            for row in reader:
+                roll_no = row["roll_no"].strip()
+                name = row["name"].strip()
+                department = row["department"].strip()
+                semester = row["semester"].strip()
+                year = row["year"].strip()
+                student_type = row["student_type"].strip()
+
+                if student_type == "Undergraduate Student":
+                    student = UndergraduateStudent(roll_no, name, department, semester, year)
+                elif student_type == "Postgraduate Student":
+                    student = PostgraduateStudent(roll_no, name, department, semester, year)
+                else:
+                    student = Student(roll_no, name, department, semester, year)
+
+                if row["subjects"]:
+                    for subject in row["subjects"].split(";"):
+                        if subject.strip():
+                            student.add_subject(subject.strip())
+
+                if row["marks"]:
+                    for item in row["marks"].split(";"):
+                        if ":" in item:
+                            subject, mark = item.split(":", 1)
+                            student.marks[subject.strip()] = float(mark)
+
+                if row["credits"]:
+                    for item in row["credits"].split(";"):
+                        if ":" in item:
+                            subject, credit = item.split(":", 1)
+                            student.credits[subject.strip()] = int(credit)
+
+                students[roll_no] = student
+
+        print(f"Loaded {len(students)} student record(s) from {CSV_FILE}.")
+
+    except FileNotFoundError:
+        print(f"No previous records found ({CSV_FILE}). Starting with empty records.")
+    except (ValueError, KeyError, OSError) as e:
+        print("Error reading CSV file:", e)
+
+
+def update_record():
+    roll_no = input("Enter Roll Number: ").strip()
+
+    if roll_no not in students:
+        print("Student not found!")
+        return
+
+    student = students[roll_no]
+
+    print("\n1. Update Student Details")
+    print("2. Update Subject Marks")
+
+    choice = input("Enter choice: ").strip()
+
+    if choice == "1":
+        student.name = input("Enter New Name: ").strip()
+        student.department = input("Enter New Department: ").strip()
+        student.academic_info = (
+            input("Enter New Semester: ").strip(),
+            input("Enter New Academic Year: ").strip()
+        )
+
+    elif choice == "2":
+        subject = input("Enter Subject Name: ").strip()
+
+        if subject not in student.marks:
+            print("Subject not found!")
+            return
+
+        try:
+            mark = float(input("Enter New Marks: "))
+
+            if mark < 0 or mark > 100:
+                raise ValueError("Marks must be between 0 and 100.")
+
+            student.marks[subject] = mark
+
+        except ValueError as e:
+            print("Invalid input:", e)
+            return
+
+    else:
+        print("Invalid Choice!")
+        return
+
+    save_data()
+    print("Record updated successfully!")
+
+
+def delete_record():
+    roll_no = input("Enter Roll Number: ").strip()
+
+    if roll_no in students:
+        del students[roll_no]
+        save_data()
+        print("Record deleted successfully!")
+    else:
+        print("Student not found!")
+
+
+# ==========================================
+# MODULE 4: PERFORMANCE ANALYSIS AND REPORTS
+# ==========================================
+
+def subject_average():
+    subject_marks = {}
+
+    for student in students.values():
+        for subject, mark in student.marks.items():
+            subject_marks.setdefault(subject, []).append(mark)
+
+    if not subject_marks:
+        print("No marks available!")
+        return
+
+    print("\n--- Subject-wise Statistical Analysis (NumPy) ---")
+
+    for subject, marks in subject_marks.items():
+        arr = np.array(marks, dtype=float)
+        print(
+            f"{subject}: Mean = {np.mean(arr):.2f} | "
+            f"Median = {np.median(arr):.2f} | "
+            f"Std Dev = {np.std(arr):.2f} | "
+            f"Min = {np.min(arr):.1f} | "
+            f"Max = {np.max(arr):.1f}"
+        )
+
+
+def top_students():
+    roll_list = []
+    avg_list = []
+
+    for roll_no, student in students.items():
+        if student.marks:
+            marks_arr = np.array(list(student.marks.values()), dtype=float)
+            roll_list.append(roll_no)
+            avg_list.append(np.mean(marks_arr))
+
+    if not avg_list:
+        print("No marks available!")
+        return
+
+    averages = np.array(avg_list)
+    highest = np.max(averages)
+
+    print("\n--- Top Performing Student(s) ---")
+    for roll_no, avg in zip(roll_list, averages):
+        if avg == highest:
+            student = students[roll_no]
+            cgpa = calculate_cgpa(student)
+            print(
+                f"Roll No: {roll_no} | Name: {student.name} | "
+                f"Average: {avg:.2f}% | CGPA: {cgpa:.2f}"
+            )
+
+
+def plot_performance():
+    subject_marks = {}
+    for student in students.values():
+        for subject, mark in student.marks.items():
+            subject_marks.setdefault(subject, []).append(mark)
+
+    if not subject_marks:
+        print("No marks available to plot!")
+        return
+
+    subjects = list(subject_marks.keys())
+    means = [float(np.mean(marks)) for marks in subject_marks.values()]
+
+    plt.figure(figsize=(8, 5))
+    bars = plt.bar(subjects, means, color=["#4C72B0", "#55A868", "#C44E52", "#8172B2"])
+    plt.title("Subject-wise Average Marks")
+    plt.xlabel("Subjects")
+    plt.ylabel("Average Marks (out of 100)")
+    plt.ylim(0, 105)
+
+    for bar, mean in zip(bars, means):
+        plt.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height() + 1.5,
+            f"{mean:.1f}",
+            ha="center",
+            va="bottom",
+            fontsize=10
+        )
+
+    plt.tight_layout()
+    plt.show()
+
+
+# ==========================================
+# MODULE 5: MAIN MENU
+# ==========================================
+
+def main():
+    read_data()
+
+    while True:
+        print("\n==============================================")
+        print("   STUDENT ACADEMIC MANAGEMENT SYSTEM")
+        print("==============================================")
+        print("1. Add Student")
+        print("2. Add Marks")
+        print("3. Display Student Details & Result")
+        print("4. Update Record")
+        print("5. Delete Record")
+        print("6. Subject-wise Statistical Analysis (NumPy)")
+        print("7. Top Performing Student(s)")
+        print("8. Plot Subject-wise Performance Chart")
+        print("9. Exit")
+        print("----------------------------------------------")
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            roll_no = input("Enter Roll Number: ").strip()
+            if roll_no in students:
+                print("Student with this Roll Number already exists!")
+                continue
+            name = input("Enter Name: ").strip()
+            dept = input("Enter Department: ").strip()
+            sem = input("Enter Semester: ").strip()
+            year = input("Enter Academic Year: ").strip()
+            stype = input("Student Type (1. UG / 2. PG): ").strip()
+
+            if stype == "1":
+                students[roll_no] = UndergraduateStudent(roll_no, name, dept, sem, year)
+            elif stype == "2":
+                students[roll_no] = PostgraduateStudent(roll_no, name, dept, sem, year)
+            else:
+                students[roll_no] = Student(roll_no, name, dept, sem, year)
+
+            save_data()
+            print("Student added successfully!")
+
+        elif choice == "2":
+            roll_no = input("Enter Roll Number: ").strip()
+            if roll_no in students:
+                add_marks(students[roll_no])
+            else:
+                print("Student not found!")
+
+        elif choice == "3":
+            roll_no = input("Enter Roll Number: ").strip()
+            if roll_no in students:
+                students[roll_no].display_details()
+                display_result(students[roll_no])
+            else:
+                print("Student not found!")
+
+        elif choice == "4":
+            update_record()
+        elif choice == "5":
+            delete_record()
+        elif choice == "6":
+            subject_average()
+        elif choice == "7":
+            top_students()
+        elif choice == "8":
+            plot_performance()
+        elif choice == "9":
+            save_data()
+            print(f"Data saved to {CSV_FILE}. Exiting program.")
+            break
+        else:
+            print("Invalid choice! Please try again.")
+
+
+if __name__ == "__main__":
+    main()
